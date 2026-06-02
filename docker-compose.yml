@@ -1,0 +1,10 @@
+version: "3.8"
+
+services:
+  dbt:
+    build: .
+    volumes:
+      - .:/usr/app
+    environment:
+      - DBT_PROFILES_DIR=/usr/app
+    working_dir: /usr/app
