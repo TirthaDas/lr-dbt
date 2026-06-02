@@ -216,3 +216,15 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# dbt
+target/
+dbt_packages/
+logs/
+
+# DuckDB database file — generated at runtime, not committed
+dev.duckdb
+dev.duckdb.wal
+
+# dbt auto-generated user metadata — machine specific
+.user.yml
