@@ -1,0 +1,172 @@
+version: 2
+
+models:
+  - name: stg__rankings
+    description: >
+      Staged rankings from the CMS export. Handles dual-schema coexistence
+      (ranking_tier vs tier_rank) following the 18:45 UTC CMS deployment.
+      Deduplicates on ranking_id keeping the latest modified row. Filters
+      invalid firm_refs. Standardises post_status and ranking_type casing.
+      Grain: one row per ranking_id.
+
+    tests:
+      - elementary.volume_anomalies:
+          config:
+            enabled: "{{ target.type != 'duckdb' }}"
+          # Detects statistically abnormal row counts based on historical runs.
+          # A sudden drop indicates data loss from schema migration or a broken
+          # Fivetran sync — both are P1 incidents for the Top Tier Firms widget.
+          # Disabled on DuckDB targets due to Elementary 0.24.0 SQL compatibility
+          # limitations. Runs correctly in production Snowflake environment.
+          severity: error
+      
+      - dbt_expectations.expect_table_row_count_to_be_between:
+          min_value: 900
+          # Row count floor: raw_rankings has 1040 rows, ~10% filtered as invalid.
+          # Fewer than 900 rows indicates significant data loss from the ingestion
+          # pipeline and would cause the Top Tier Firms widget to under-count.
+          severity: error
+
+    columns:
+      - name: ranking_id
+        description: >
+          Primary key. Unique identifier for each ranking record from the CMS.
+          Deduplicated in this model — one row per ranking_id guaranteed.
+        tests:
+          - unique:
+              # severity error: duplicate ranking_ids cause double-counting in
+              # the Top Tier Firms widget. This directly caused the 15% count
+              # regression in the incident.
+              severity: error
+          - not_null:
+              # severity error: a ranking without an ID cannot be deduplicated
+              # or tracked downstream.
+              severity: error
+
+      - name: edition_year
+        description: >
+          Integer year of the ranking edition e.g. 2024. Cast from raw source
+          using TRY_CAST — invalid values produce NULL rather than failing.
+        tests:
+          - not_null:
+              # severity error: rankings must belong to an edition. A null
+              # edition_year breaks all edition-level aggregations downstream
+              # and makes the ranking unsortable by year.
+              severity: error
+
+      - name: edition_id
+        description: >
+          Unique identifier for the ranking edition e.g. ED2024BE.
+          Used to group rankings by publication cycle.
+        tests:
+          - not_null:
+              # severity warn: edition_id is used for grouping but a null
+              # does not break the widget count directly. Warrants investigation
+              # but not an immediate incident.
+              severity: warn
+
+      - name: firm_ref
+        description: >
+          Reference to the law firm. Filtered in this model to only include
+          valid refs matching format F followed by digits e.g. F0513.
+          Null and malformed firm_refs are excluded — they cannot be joined
+          to a firm and are useless downstream.
+        tests:
+          - not_null:
+              # severity error: firm_ref is the join key to firms. A null here
+              # means the filter_invalid CTE has a bug and must be fixed.
+              severity: error
+          - dbt_expectations.expect_column_values_to_match_regex:
+              regex: "^F[0-9]+$"
+              # severity error: any firm_ref not matching this pattern slipped
+              # past the WHERE filter — indicates a bug in model logic that
+              # would cause silent join failures in int__rankings.
+              severity: error
+
+      - name: practice_area_id
+        description: >
+          Reference to the practice area taxonomy e.g. PA0517.
+          Join key to stg__practice_areas in int__rankings.
+        tests:
+          - not_null:
+              # severity error: practice_area_id is required to attribute a
+              # ranking to a practice area. A null breaks the int__rankings
+              # join and produces an unattributed ranking in the mart.
+              severity: error
+
+      - name: ranking_tier
+        description: >
+          Unified integer tier derived from both schema versions.
+          Old schema: ranking_tier (integer). New schema: tier_rank (varchar
+          with values like TIER_3). COALESCE with REPLACE and TRY_CAST handles
+          both gracefully. Valid values are 0-5 in the LegalRank taxonomy.
+        tests:
+          - not_null:
+              # severity warn: a null ranking_tier means the COALESCE logic
+              # failed to resolve either source column. Does not crash the
+              # pipeline but produces an untiered ranking in the widget.
+              severity: warn
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 0
+              max_value: 5
+              # severity warn: tiers outside 0-5 are not valid in the LegalRank
+              # taxonomy. Warn rather than error — an out-of-range tier does not
+              # break the pipeline but needs investigation with the CMS team.
+              severity: warn
+
+      - name: ranking_type
+        description: >
+          Normalised ranking type. Raw source contained typos and casing
+          variants — firm reccommended, firm_recommended, Firm Recommended —
+          all normalised to 'firm recommended'. Valid values are
+          'firm recommended' and 'firm to watch'.
+        tests:
+          - accepted_values:
+              values: ['firm recommended', 'firm to watch']
+              # severity error: ranking_type drives ranking_decision_status
+              # logic in int__rankings. An unexpected value produces wrong
+              # statuses downstream and corrupts the widget counts.
+              severity: error
+
+      - name: post_status
+        description: >
+          Publication status of the CMS post, standardised to lowercase.
+          Old schema used 'Publish', new schema uses 'publish' — LOWER()
+          unifies both. Valid values are publish, draft, pending, trash.
+        tests:
+          - accepted_values:
+              values: ['publish', 'draft', 'pending', 'trash']
+              # severity warn: values outside this set indicate a new CMS
+              # status was introduced without notifying the data team.
+              # Does not break the pipeline but needs investigation.
+              severity: warn
+
+      - name: publication_status
+        description: >
+          Internal editorial status standardised to lowercase
+          e.g. researching, archive, published. Informational only —
+          not used in ranking_decision_status logic.
+
+      - name: listing_type
+        description: >
+          Optional listing type introduced in the new CMS schema e.g.
+          premium, vip, standard. NULL for all pre-migration rows —
+          this is expected and valid, not a data quality issue.
+
+      - name: commentary
+        description: >
+          Optional editorial commentary text for the ranking entry.
+          Free text field, no validation applied.
+
+      - name: modified_ts
+        description: >
+          Timestamp of the last modification in the CMS. Used as the
+          deduplication key — the row with the latest modified_ts per
+          ranking_id is kept. Cast using TRY_CAST to handle malformed
+          values gracefully.
+        tests:
+          - not_null:
+              # severity error: modified_ts is the deduplication key.
+              # A null means we cannot determine which row is most recent
+              # and may keep the wrong version, corrupting downstream counts.
+              severity: error
