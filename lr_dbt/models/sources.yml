@@ -1,0 +1,43 @@
+version: 2
+
+sources:
+  - name: raw
+    description: >
+      Raw tables loaded via dbt seeds, simulating what Fivetran would load
+      into the Snowflake raw schema in production. In production these tables
+      are managed by Fivetran syncing from the WordPress CMS and Postgres
+      submissions portal on a 20:00 and 02:00 UTC schedule.
+    database: dev
+    schema: main_raw
+
+    tables:
+      - name: raw_rankings
+        description: >
+          Rankings export from the CMS. Contains rows from two schema versions
+          coexisting in the same table following a CMS deployment at 18:45 UTC.
+          Old schema uses ranking_tier (integer), new schema uses tier_rank (varchar).
+          Post status casing changed from 'Publish' to 'publish' in new schema.
+        loaded_at_field: modified_ts
+        freshness:
+          warn_after: {count: 7, period: hour}
+          error_after: {count: 13, period: hour}
+
+      - name: raw_submissions
+        description: >
+          Submissions portal data. Contains independent data quality issues
+          including duplicate submission_ids, malformed emails, invalid firm_refs,
+          and submission_type inconsistencies.
+        loaded_at_field: submitted_at
+        freshness:
+          warn_after: {count: 7, period: hour}
+          error_after: {count: 13, period: hour}
+
+      - name: raw_firms
+        description: >
+          Firm master data. Clean reference table with no known issues.
+          Contains 1000 active and inactive law firms.
+
+      - name: raw_practice_areas
+        description: >
+          Practice area taxonomy. Clean reference table with no known issues.
+          Contains 870 practice area definitions across groups and sub-areas.
