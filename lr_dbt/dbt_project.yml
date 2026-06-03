@@ -30,7 +30,11 @@ clean-targets:         # directories to be removed by `dbt clean`
 # directory as views. These settings can be overridden in the individual model
 # files using the `{{ config(...) }}` macro.
 # Config indicated by + and applies to all files under models/example/
-
+vars:
+  disable_run_results: true
+  disable_tests_results: true
+  disable_dbt_artifacts_autoupload: true
+  disable_dbt_invocation_autoupload: true
 models:
   lr_dbt:
     staging:
