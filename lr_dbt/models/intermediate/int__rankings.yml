@@ -1,0 +1,128 @@
+version: 2
+
+models:
+  - name: int__rankings
+    description: >
+      Enriched rankings joining staged rankings to firms and practice areas
+      to resolve display names. Derives ranking_decision_status using business
+      rules from the editorial team. All rows from stg__rankings are preserved
+      via LEFT JOIN — unresolvable references surface as nulls rather than
+      silent row loss.
+      Grain: one row per ranking_id.
+
+    columns:
+      - name: ranking_id
+        description: Primary key inherited from stg__rankings.
+        tests:
+          - unique:
+              severity: error
+          - not_null:
+              severity: error
+
+      - name: edition_year
+        description: Integer year of the ranking edition e.g. 2024.
+        tests:
+          - not_null:
+              severity: error
+
+      - name: edition_id
+        description: Unique identifier for the ranking edition e.g. ED2024BE.
+
+      - name: country
+        description: >
+          Country of the law firm resolved from stg__firms via LEFT JOIN.
+          Null if firm_ref could not be resolved.
+
+      - name: city
+        description: >
+          City of the law firm resolved from stg__firms via LEFT JOIN.
+          Null if firm_ref could not be resolved.
+
+      - name: firm_ref
+        description: Reference to the law firm, inherited from stg__rankings.
+        tests:
+          - not_null:
+              severity: error
+
+      - name: firm_name
+        description: >
+          Display name of the law firm resolved from stg__firms via LEFT JOIN.
+          Null if firm_ref could not be resolved — this is a data quality
+          signal from the source, not a pipeline bug.
+        tests:
+          - not_null:
+              # severity warn: a null firm_name means the firm_ref exists in
+              # rankings but not in the firms reference table. The ranking is
+              # preserved but cannot be attributed to a named firm in the widget.
+              severity: warn
+
+      - name: practice_area_id
+        description: Reference to the practice area, inherited from stg__rankings.
+        tests:
+          - not_null:
+              severity: error
+
+      - name: practice_group
+        description: >
+          Top level practice group resolved from stg__practice_areas.
+          Null if practice_area_id could not be resolved.
+
+      - name: practice_area
+        description: >
+          Practice area display name resolved from stg__practice_areas.
+          Null if practice_area_id could not be resolved.
+
+      - name: sub_practice_area
+        description: >
+          Sub practice area display name resolved from stg__practice_areas.
+          Null if practice_area_id could not be resolved.
+
+      - name: ranking_tier
+        description: >
+          Unified integer ranking tier inherited from stg__rankings.
+          Valid values 0 to 5 in the LegalRank taxonomy.
+
+      - name: ranking_type
+        description: >
+          Normalised ranking type inherited from stg__rankings.
+          Either firm recommended or firm to watch.
+
+      - name: listing_type
+        description: >
+          Optional listing type e.g. premium, vip. Null for pre-migration rows.
+
+      - name: commentary
+        description: Optional editorial commentary text.
+
+      - name: ranking_decision_status
+        description: >
+          Derived status applying editorial business rules.
+          firm recommended + tier 0 = not ranked.
+          firm to watch + tier 0 + post_status not publish = not ranked.
+          All other cases = ranked.
+        tests:
+          - not_null:
+              # severity error: a null ranking_decision_status means the CASE
+              # statement has an unhandled condition. Every ranking must have
+              # a decision status for the widget to count correctly.
+              severity: error
+          - accepted_values:
+              values: ['ranked', 'not ranked']
+              # severity error: only two valid statuses exist. An unexpected
+              # value indicates a bug in the CASE logic that would produce
+              # incorrect widget counts.
+              severity: error
+
+      - name: post_status
+        description: >
+          Publication status inherited from stg__rankings, standardised
+          to lowercase.
+
+      - name: publication_status
+        description: Internal editorial status inherited from stg__rankings.
+
+      - name: modified_ts
+        description: Last modification timestamp inherited from stg__rankings.
+        tests:
+          - not_null:
+              severity: error

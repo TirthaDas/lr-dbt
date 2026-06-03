@@ -1,15 +1,15 @@
--- =============================================================================
--- Model: stg__submissions
--- Grain: one row per submission_id
--- Description: Cleans the raw submissions portal data. Deduplicates on
---              submission_id keeping the latest submitted_at row. Filters
---              invalid firm_refs and malformed emails. Normalises
---              submission_type casing variants. Handles reversed timestamps.
--- Note: Business grain deduplication (one submission per firm + practice area
---       + edition) is intentionally NOT applied here — that belongs in the
---       intermediate layer where business rules are applied. Staging cleans
---       the source at its natural key grain only.
--- =============================================================================
+/*
+ Model: stg__submissions
+ Grain: one row per submission_id
+ Description: Cleans the raw submissions portal data. Deduplicates on
+              submission_id keeping the latest submitted_at row. Filters
+              invalid firm_refs and malformed emails. Normalises
+              submission_type casing variants. Handles reversed timestamps.
+ Note: Business grain deduplication (one submission per firm + practice area
+       + edition) is intentionally NOT applied here — that belongs in the
+       intermediate layer where business rules are applied. Staging cleans
+       the source at its natural key grain only.
+*/
 
 WITH source AS (
     -- Pull raw data untouched. No transformations here.

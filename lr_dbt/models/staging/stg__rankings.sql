@@ -1,12 +1,12 @@
--- =============================================================================
--- Model: stg__rankings
--- Grain: one row per ranking_id
--- Description: Cleans and unifies the raw rankings export from the CMS.
---              Handles dual-schema coexistence (ranking_tier vs tier_rank)
---              following the 18:45 UTC CMS deployment. Deduplicates on
---              ranking_id keeping the latest modified row. Filters invalid
---              firm_refs. Standardises post_status and ranking_type casing.
--- =============================================================================
+/* 
+Model: stg__rankings
+Grain: one row per ranking_id
+Description: Cleans and unifies the raw rankings export from the CMS.
+             Handles dual-schema coexistence (ranking_tier vs tier_rank)
+             following the 18:45 UTC CMS deployment. Deduplicates on
+             ranking_id keeping the latest modified row. Filters invalid
+             firm_refs. Standardises post_status and ranking_type casing.
+*/
 
 WITH source AS (
     -- Pull raw data untouched. No transformations here.
