@@ -1,0 +1,134 @@
+version: 2
+
+models:
+  - name: stg__submissions
+    description: >
+      Staged submissions from the submissions portal. Deduplicates on
+      submission_id keeping the latest submitted_at row. Filters invalid
+      firm_refs, malformed emails, and logically impossible timestamps.
+      Normalises submission_type casing variants.
+      Grain: one row per submission_id.
+      Note: business grain deduplication (one submission per firm + practice
+      area + edition) is intentionally deferred to the intermediate layer.
+
+    columns:
+      - name: submission_id
+        description: >
+          Primary key. Unique identifier for each submission from the portal.
+          Deduplicated in this model — one row per submission_id guaranteed.
+        tests:
+          - unique:
+              # severity error: duplicate submission_ids mean the same
+              # submission is counted twice in any aggregation downstream.
+              severity: error
+          - not_null:
+              # severity error: a submission without an ID cannot be
+              # deduplicated or tracked.
+              severity: error
+
+      - name: firm_ref
+        description: >
+          Reference to the law firm. Filtered to only include valid refs
+          matching format F followed by digits e.g. F0513.
+          Null and malformed firm_refs are excluded.
+        tests:
+          - not_null:
+              # severity error: firm_ref is the join key to firms.
+              # A null here means the filter logic has a bug.
+              severity: error
+          - dbt_expectations.expect_column_values_to_match_regex:
+              regex: "^F[0-9]+$"
+              # severity error: any firm_ref not matching this pattern
+              # slipped past the WHERE filter — indicates a model bug.
+              severity: error
+
+      - name: practice_area_id
+        description: >
+          Reference to the practice area taxonomy e.g. PA0517.
+        tests:
+          - not_null:
+              # severity error: practice_area_id is required to attribute
+              # a submission to a practice area for downstream joins.
+              severity: error
+
+      - name: edition_year
+        description: >
+          Integer year of the submission edition e.g. 2024.
+          Cast from raw using TRY_CAST — invalid values produce NULL.
+        tests:
+          - not_null:
+              # severity error: submissions must belong to an edition.
+              # A null edition_year breaks edition-level aggregations.
+              severity: error
+
+      - name: submission_type
+        description: >
+          Normalised submission type. Raw source contained FIRM, Law Firm,
+          law_firm — all normalised to 'firm'. individual kept as-is.
+          Valid values are 'firm' and 'individual'.
+        tests:
+          - accepted_values:
+              values: ['firm', 'individual']
+              # severity error: an unexpected submission_type indicates a
+              # new portal type was introduced without notifying the data
+              # team. Would break any downstream type-based filtering.
+              severity: error
+
+      - name: submitted_by_email
+        description: >
+          Email address of the submitter, lowercased and trimmed.
+          Malformed emails filtered out — must contain @ with content
+          on both sides and a domain with a dot.
+        tests:
+          - dbt_expectations.expect_column_values_to_match_regex:
+              regex: "^[^@]+@[^@]+\\.[^@]+$"
+              # severity warn: malformed emails are filtered in staging
+              # so this test confirms the filter worked. A failure here
+              # indicates the filter logic has a bug worth investigating
+              # but does not break downstream counts.
+              severity: warn
+
+      - name: num_referees
+        description: >
+          Number of referees provided with the submission.
+          Cast from raw using TRY_CAST — invalid values produce NULL.
+        tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 0
+              max_value: 50
+              # severity warn: negative or extremely high referee counts
+              # indicate data entry errors in the portal. Does not break
+              # the pipeline but warrants investigation.
+              severity: warn
+
+      - name: status
+        description: >
+          Submission status lowercased e.g. submitted, draft, approved.
+        tests:
+          - not_null:
+              # severity warn: a null status makes the submission
+              # untrackable in the portal workflow but does not
+              # break downstream ranking logic.
+              severity: warn
+
+      - name: submitted_at
+        description: >
+          Timestamp when the submission was submitted. Filtered to exclude
+          rows where submitted_at is before created_ts or in the future —
+          both indicate data entry errors in the portal.
+        tests:
+          - not_null:
+              # severity error: submitted_at is the deduplication key.
+              # A null means we cannot determine the latest submission.
+              severity: error
+
+      - name: created_ts
+        description: >
+          Timestamp when the submission record was created in the portal.
+          Used to validate submitted_at — submitted_at must not precede
+          created_ts.
+        tests:
+          - not_null:
+              # severity warn: created_ts is used for timestamp validation.
+              # A null prevents that check but does not break downstream.
+              severity: warn
