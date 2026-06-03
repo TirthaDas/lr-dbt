@@ -1,0 +1,63 @@
+version: 2
+
+seeds:
+  - name: raw_firms
+    description: "Firm master data — clean reference table loaded from CMS export"
+    config:
+      schema: raw
+      column_types:
+        firm_ref: varchar
+        firm_name: varchar
+        country: varchar
+        city: varchar
+        established_year: integer
+        is_active: boolean
+        created_at: timestamp
+        updated_at: timestamp
+
+  - name: raw_practice_areas
+    description: "Practice area taxonomy — clean reference table"
+    config:
+      schema: raw
+      column_types:
+        practice_area_id: varchar
+        practice_group: varchar
+        practice_area: varchar
+        sub_practice_area: varchar
+        country: varchar
+        is_active: boolean
+
+  - name: raw_rankings
+    description: "Rankings export from CMS — contains dual schema versions and deliberate issues"
+    config:
+      schema: raw
+      column_types:
+        ranking_id: varchar
+        edition_year: integer
+        edition_id: varchar
+        firm_ref: varchar
+        practice_area_id: varchar
+        ranking_tier: double
+        tier_rank: varchar
+        ranking_type: varchar
+        post_status: varchar
+        publication_status: varchar
+        listing_type: varchar
+        commentary: varchar
+        modified_ts: timestamp
+
+  - name: raw_submissions
+    description: "Submissions portal data — contains deliberate issues"
+    config:
+      schema: raw
+      column_types:
+        submission_id: varchar
+        firm_ref: varchar
+        practice_area_id: varchar
+        edition_year: integer
+        submission_type: varchar
+        submitted_by_email: varchar
+        submitted_at: timestamp
+        num_referees: integer
+        status: varchar
+        created_ts: timestamp
