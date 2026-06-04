@@ -10,7 +10,7 @@ That builds the environment, loads the raw data, runs all models, and runs
 all tests. Python 3.11 and Docker are the only prerequisites. No database
 credentials, no cloud accounts, no manual setup.
 
-To run steps individually, clone the repo and cd into it, then do the following:
+Alternatively: To run steps individually, clone the repo and cd into it, then do the following:
 
 ```
 pip install -r requirements.txt
