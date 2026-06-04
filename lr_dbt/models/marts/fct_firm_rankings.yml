@@ -1,0 +1,169 @@
+version: 2
+
+models:
+  - name: fct_firm_rankings
+    description: >
+      Final mart for the Top Tier Firms client product. One row per ranking_id
+      enriched with firm and practice area display names and derived boolean
+      flags for efficient API filtering. Materialised as a table for fast reads.
+      A count regression in this table is a P1 incident.
+      Grain: one row per ranking_id.
+
+    tests:
+      - dbt_expectations.expect_table_row_count_to_be_between:
+          min_value: 900
+          # Row count floor justified as follows: stg__rankings produces 965
+          # rows after filtering. int__rankings preserves all 965 via LEFT JOIN.
+          # A floor of 900 allows for up to 6.7% additional filtering at the
+          # mart layer while catching any catastrophic data loss that would
+          # cause the Top Tier Firms widget to under-count. A count regression
+          # of more than 65 rows is a P1 incident per the product team SLA.
+          severity: error
+
+      - elementary.volume_anomalies:
+          config:
+            enabled: "{{ target.type != 'duckdb' }}"
+          # Detects statistically abnormal row count changes between runs.
+          # The Top Tier Firms widget showed a 15% count regression in the
+          # incident — this test would have caught that drop automatically.
+          # Disabled on DuckDB targets due to Elementary 0.24.0 compatibility
+          # limitations. Runs correctly in production Snowflake environment.
+          severity: error
+
+    columns:
+      - name: ranking_id
+        description: Primary key inherited from int__rankings.
+        tests:
+          - unique:
+              severity: error
+          - not_null:
+              severity: error
+
+      - name: edition_year
+        description: Integer year of the ranking edition e.g. 2024.
+        tests:
+          - not_null:
+              severity: error
+
+      - name: edition_id
+        description: Unique identifier for the ranking edition e.g. ED2024BE.
+
+      - name: country
+        description: Country of the law firm.
+
+      - name: city
+        description: City of the law firm.
+
+      - name: firm_ref
+        description: Reference to the law firm.
+        tests:
+          - not_null:
+              severity: error
+
+      - name: firm_name
+        description: >
+          Display name of the law firm. Null for 20 rankings whose firm_ref
+          could not be resolved in stg__firms.
+
+      - name: practice_area_id
+        description: Reference to the practice area taxonomy.
+        tests:
+          - not_null:
+              severity: error
+
+      - name: practice_group
+        description: Top level practice group display name.
+
+      - name: practice_area
+        description: Practice area display name.
+
+      - name: sub_practice_area
+        description: Sub practice area display name.
+
+      - name: ranking_tier
+        description: >
+          Integer ranking tier 0 to 5 in the LegalRank taxonomy.
+          Tier 1 firms are flagged by is_top_tier for the widget.
+
+      - name: ranking_type
+        description: Either firm recommended or firm to watch.
+
+      - name: listing_type
+        description: >
+          Optional listing type e.g. premium, vip, standard.
+          Null for pre-migration rows.
+
+      - name: commentary
+        description: Optional editorial commentary text.
+
+      - name: ranking_decision_status
+        description: Either ranked or not ranked per editorial business rules.
+        tests:
+          - not_null:
+              severity: error
+          - accepted_values:
+              values: ['ranked', 'not ranked']
+              severity: error
+
+      - name: post_status
+        description: Publication status standardised to lowercase.
+        tests:
+          - accepted_values:
+              values: ['publish', 'draft', 'pending', 'trash']
+              # severity error: an unexpected post_status at the mart layer
+              # means an unrecognised value slipped through staging and could
+              # cause the is_published flag to be incorrectly set to false,
+              # hiding valid rankings from the widget.
+              severity: error
+
+      - name: publication_status
+        description: Internal editorial status.
+
+      - name: is_ranked
+        description: >
+          True when ranking_decision_status is ranked. Primary filter flag
+          for the Top Tier Firms widget. Pre-computed to avoid repeated CASE
+          logic in API queries.
+        tests:
+          - not_null:
+              severity: error
+
+      - name: is_published
+        description: >
+          True when post_status is publish. Widget only displays published
+          rankings. Pre-computed to avoid repeated WHERE post_status = publish
+          in API queries.
+        tests:
+          - not_null:
+              severity: error
+
+      - name: is_top_tier
+        description: >
+          True when ranking_tier is 1. Tier 1 firms are the primary view
+          in the Top Tier Firms widget. Pre-computed to avoid repeated
+          WHERE ranking_tier = 1 in API queries.
+        tests:
+          - not_null:
+              severity: error
+
+      - name: is_premium
+        description: >
+          True when listing_type is premium. Premium listings display a
+          badge in the widget UI.
+        tests:
+          - not_null:
+              severity: error
+
+      - name: is_vip
+        description: >
+          True when listing_type is vip. VIP listings have elevated
+          placement in the widget UI.
+        tests:
+          - not_null:
+              severity: error
+
+      - name: modified_ts
+        description: Last modification timestamp inherited from int__rankings.
+        tests:
+          - not_null:
+              severity: error

@@ -26,6 +26,36 @@ models:
           # Fewer than 900 rows indicates significant data loss from the ingestion
           # pipeline and would cause the Top Tier Firms widget to under-count.
           severity: error
+      - elementary.schema_changes:
+          config:
+            enabled: "{{ target.type != 'duckdb' }}"
+            # severity error: schema changes in stg__rankings break int__rankings
+            # and fct_firm_rankings which depend on it. The Top Tier Firms widget
+            # is a P1 downstream consumer. Any schema change must be detected
+            # immediately and investigated before the next dbt run.
+          severity: error
+
+      - dbt_expectations.expect_table_columns_to_match_set:
+          column_list: [
+            "ranking_id",
+            "edition_year",
+            "edition_id",
+            "firm_ref",
+            "practice_area_id",
+            "ranking_tier",
+            "ranking_type",
+            "post_status",
+            "publication_status",
+            "listing_type",
+            "commentary",
+            "modified_ts"
+          ]
+          # severity error: fires on DuckDB and Snowflake alike. Catches any
+          # column addition, removal, or rename in stg__rankings that would
+          # break int__rankings and fct_firm_rankings downstream. Complements
+          # the Elementary schema_changes test which only runs on Snowflake.
+          # Together they provide schema drift detection on all target types.
+          severity: error
 
     columns:
       - name: ranking_id

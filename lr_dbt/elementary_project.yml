@@ -1,0 +1,28 @@
+elementary:
+  # Slack alerting configuration
+  # In production set SLACK_WEBHOOK_URL as an environment variable
+  # edr monitor --slack-webhook $SLACK_WEBHOOK_URL --slack-channel-name data-alerts
+  slack:
+    notification_webhook: "{{ env_var('SLACK_WEBHOOK_URL', '') }}"
+    channel_name: "data-alerts"
+    # P1 alerts also route to on-call channel
+    # P1 conditions: fct_firm_rankings row count below floor, schema drift,
+    # source freshness error on raw_rankings
+    alert_on_schema_changes: true
+    alert_on_anomalies: true
+
+  # Microsoft Teams alerting configuration
+  # edr monitor --teams-webhook $TEAMS_WEBHOOK_URL
+  teams:
+    notification_webhook: "{{ env_var('TEAMS_WEBHOOK_URL', '') }}"
+
+  # Models to monitor
+  models:
+    - name: stg__rankings
+      alerts:
+        anomalies: true
+        schema_changes: true
+    - name: fct_firm_rankings
+      alerts:
+        anomalies: true
+        schema_changes: true

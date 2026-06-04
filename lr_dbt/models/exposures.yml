@@ -1,0 +1,48 @@
+version: 2
+
+exposures:
+  - name: top_tier_firms_widget
+    type: application
+    maturity: high
+    description: >
+      Live API widget serving ranked law firms to clients. Consumed directly
+      from fct_firm_rankings. A count regression in this widget is a P1
+      incident per the client products team SLA.
+
+    depends_on:
+      - ref('fct_firm_rankings')
+
+    owner:
+      name: Client Products Team
+      email: products@legalrank.com
+
+    tags:
+      - p1
+      - client-facing
+
+    meta:
+      sla: "07:00 UTC daily"
+      incident_priority: P1
+
+    url: "https://legalrank.com/widget/top-tier"
+
+  - name: editorial_mart
+    type: analysis
+    maturity: high
+    description: >
+      Daily editorial research mart consumed by researchers and editors.
+      Must be ready by 07:00 UTC. Sources from fct_firm_rankings.
+
+    depends_on:
+      - ref('fct_firm_rankings')
+
+    owner:
+      name: Editorial Team
+      email: editorial@legalrank.com
+
+    tags:
+      - editorial
+      - sla-07-00-utc
+
+    meta:
+      sla: "07:00 UTC daily"

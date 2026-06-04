@@ -21,6 +21,29 @@ sources:
         freshness:
           warn_after: {count: 7, period: hour}
           error_after: {count: 13, period: hour}
+        tests:
+          - dbt_expectations.expect_table_columns_to_match_set:
+              column_list: [
+                "ranking_id",
+                "edition_year",
+                "edition_id",
+                "firm_ref",
+                "practice_area_id",
+                "ranking_tier",
+                "tier_rank",
+                "ranking_type",
+                "post_status",
+                "publication_status",
+                "listing_type",
+                "commentary",
+                "modified_ts"
+              ]
+              # severity error: any column addition, removal, or rename in
+              # raw_rankings breaks stg__rankings which references columns
+              # by name. The 18:45 UTC incident was caused by exactly this
+              # class of change. Early detection here prevents a failed
+              # 06:00 UTC dbt run from missing the 07:00 UTC editorial SLA.
+              severity: error
 
       - name: raw_submissions
         description: >
