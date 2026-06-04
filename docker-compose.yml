@@ -6,5 +6,10 @@ services:
     volumes:
       - .:/usr/app
     environment:
-      - DBT_PROFILES_DIR=/usr/app
-    working_dir: /usr/app
+      - DBT_PROFILES_DIR=/usr/app/lr_dbt
+    working_dir: /usr/app/lr_dbt
+    command: >
+      sh -c "dbt deps &&
+             dbt seed &&
+             dbt run &&
+             dbt test"

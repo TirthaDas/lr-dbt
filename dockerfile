@@ -7,5 +7,6 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 
-# Default command runs the full dbt pipeline
+WORKDIR /usr/app/lr_dbt
+
 CMD ["sh", "-c", "dbt deps && dbt seed && dbt run && dbt test"]
