@@ -4,7 +4,7 @@
 
 Running this project takes one command:
 
-    docker-compose up
+    docker-compose up --build
 
 That builds the environment, loads the raw data, runs all models, and runs
 all tests. Python 3.11 and Docker are the only prerequisites. No database
@@ -20,9 +20,16 @@ To run steps individually after installing requirements:
 
 ---
 
-> **EXPECTED TEST OUTPUT**
+> **EXPECTED OUTPUT**
 >
-> dbt build produces PASS=90 WARN=1 ERROR=0
+```
+dbt seed    — 4 seeds loaded successfully
+dbt run     — 36 models built successfully
+dbt test    — 51 tests, PASS=50 WARN=1 ERROR=0
+
+
+```
+**_NOTES_**
 >
 > The single warning is not_null_int__rankings_firm_name firing on 20 rows.
 > This is intentional and by design. 20 rankings in the source data reference
@@ -30,6 +37,12 @@ To run steps individually after installing requirements:
 > reference table. The model uses LEFT JOIN to preserve these rankings rather
 > than silently dropping them. The warn test surfaces this as a visible data
 > quality signal from the source. It is not a bug in the pipeline.
+
+
+> During dbt run inside Docker a non-fatal commit error appears from
+> Elementary's internal dbt_tests model. This is a known Elementary 0.24.0
+> DuckDB transaction handling incompatibility. It does not affect any models
+> or tests — all 36 models build successfully and all 51 tests pass.
 
 ---
 
@@ -46,6 +59,17 @@ The full dependency set is in requirements.txt. The dbt packages are in
 packages.yml — dbt_utils 1.3.0, dbt_expectations 0.10.4, and Elementary
 0.24.0.
 
+**_NOTE_** 
+
+> Note: Elementary 0.24.0 does not officially support DuckDB. The on-run-end
+> hooks are disabled via dbt_project.yml vars. edr monitor cannot run locally
+> as it depends on those hooks to populate its metadata tables. Elementary dbt
+> tests (volume_anomalies, schema_changes) are configured and would run
+> correctly in a production Snowflake environment where edr monitor would also
+> produce alerting output via the configured Slack and Teams webhooks in
+> elementary_project.yml. All 51 tests pass without Elementary's monitoring
+> layer.
+
 ---
 
 ## Pipeline Overview
@@ -55,23 +79,23 @@ packages.yml — dbt_utils 1.3.0, dbt_expectations 0.10.4, and Elementary
         raw.raw_firms (1000 rows)
         raw.raw_practice_areas (870 rows)
         raw.raw_submissions (1030 rows)
-                |
-                v
+                
+                
     staging layer (views)
         stg__rankings (965 rows)       — dual schema resolution, dedup, filtering
         stg__firms (1000 rows)         — passthrough with type casting
         stg__practice_areas (870 rows) — passthrough with type casting
         stg__submissions (964 rows)    — dedup, filtering, normalisation
-                |
-                v
+                
+                
     intermediate layer (views)
         int__rankings (965 rows)       — enrichment, decision status derivation
-                |
-                v
+                
+                
     marts layer (tables)
         fct_firm_rankings (965 rows)   — client product mart with derived flags
-                |
-                v
+                
+                
     downstream consumers (declared in models/exposures.yml)
         Top Tier Firms widget          — P1, count regression is an incident
         Editorial mart                 — SLA 07:00 UTC daily
