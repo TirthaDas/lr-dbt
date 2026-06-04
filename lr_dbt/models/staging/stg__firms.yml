@@ -1,0 +1,47 @@
+version: 2
+
+models:
+  - name: stg__firms
+    description: >
+      Passthrough staging model for the firms reference table.
+      Clean source with no known issues. Applies explicit type casting only.
+      Grain: one row per firm_ref.
+
+    columns:
+      - name: firm_ref
+        description: Primary key. Unique identifier for each law firm e.g. F0513.
+        tests:
+          - unique:
+              severity: error
+          - not_null:
+              severity: error
+
+      - name: firm_name
+        description: Display name of the law firm.
+        tests:
+          - not_null:
+              severity: error
+
+      - name: country
+        description: Country where the law firm is headquartered.
+        tests:
+          - not_null:
+              severity: error
+
+      - name: city
+        description: City where the law firm is headquartered.
+
+      - name: established_year
+        description: Year the law firm was established. Cast from raw using TRY_CAST.
+
+      - name: is_active
+        description: Boolean flag indicating whether the firm is currently active.
+        tests:
+          - not_null:
+              severity: warn
+
+      - name: created_at
+        description: Timestamp when the firm record was created.
+
+      - name: updated_at
+        description: Timestamp when the firm record was last updated.

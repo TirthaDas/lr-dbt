@@ -10,13 +10,17 @@ That builds the environment, loads the raw data, runs all models, and runs
 all tests. Python 3.11 and Docker are the only prerequisites. No database
 credentials, no cloud accounts, no manual setup.
 
-To run steps individually after installing requirements:
+To run steps individually, clone the repo and cd into it, then do the following:
 
-    dbt deps
-    dbt seed
-    dbt run
-    dbt test
-    dbt source freshness
+```
+pip install -r requirements.txt
+cd lr_dbt
+dbt deps
+dbt seed
+dbt run
+dbt test
+dbt source freshness
+```
 
 ---
 
@@ -25,7 +29,7 @@ To run steps individually after installing requirements:
 ```
 dbt seed    — 4 seeds loaded successfully
 dbt run     — 36 models built successfully
-dbt test    — 51 tests, PASS=50 WARN=1 ERROR=0
+dbt test    — 64 tests, PASS=63 WARN=1 ERROR=0
 
 
 ```
