@@ -46,7 +46,7 @@ dbt test    — 64 tests, PASS=63 WARN=1 ERROR=0
 > During dbt run inside Docker a non-fatal commit error appears from
 > Elementary's internal dbt_tests model. This is a known Elementary 0.24.0
 > DuckDB transaction handling incompatibility. It does not affect any models
-> or tests — all 36 models build successfully and all 51 tests pass.
+> or tests, all 36 models build successfully and all 51 tests pass.
 
 ---
 
@@ -106,7 +106,7 @@ packages.yml — dbt_utils 1.3.0, dbt_expectations 0.10.4, and Elementary
 
 
 Row loss at staging is intentional. 75 rankings and 66 submissions were
-removed — duplicates, null firm_refs, malformed emails, and reversed
+removed : duplicates, null firm_refs, malformed emails, and reversed
 timestamps. Every removed row is genuinely unusable downstream. No row loss
 occurs between staging and the mart.
 
@@ -114,7 +114,7 @@ occurs between staging and the mart.
 
 ## Task Notes
 
-**Task 1 — stg__rankings**
+**Task 1 : stg__rankings**
 
 The core problem is two schema versions coexisting in one table after the
 18:45 UTC CMS deployment. Old rows have ranking_tier (integer) populated,
@@ -125,32 +125,32 @@ post_status to unify Publish and publish. Four CTE stages: source,
 fix_schema, deduplicate, filter_invalid. Invalid firm_ref is defined as
 null or any value not matching F followed by digits.
 
-**Task 2 — stg__submissions**
+**Task 2 : stg__submissions**
 
 Seven data quality issues found in the raw data: duplicate submission_ids,
 reversed timestamps, future-dated submissions, normalisation variants in
 submission_type, malformed emails, null firm_refs, and invalid firm_refs.
 Deduplication is at submission_id grain not the business grain of
-(firm_ref, practice_area_id, edition_year) — that distinction is documented
+(firm_ref, practice_area_id, edition_year), that distinction is documented
 in the grain comment at the top of the model.
 
-**Task 3 — int__rankings**
+**Task 3 : int__rankings**
 
 LEFT JOIN to firms and practice areas preserves all 965 staged rankings.
 20 rankings produce null firm_name because their firm_ref exists in
-raw_rankings but not in stg__firms — surfaced as a warn test rather than
+raw_rankings but not in stg__firms , surfaced as a warn test rather than
 silently dropped. ranking_decision_status is derived via CASE with the two
 not ranked rules evaluated before the ranked catch-all.
 
-**Task 4 — fct_firm_rankings**
+**Task 4 : fct_firm_rankings**
 
 Six boolean flags derived for the Top Tier Firms widget: is_ranked,
 is_published, is_top_tier, is_premium, is_vip. Each is justified in the
-model header comment. Row count floor set at 900 — justified as allowing
+model header comment. Row count floor set at 900 , justified as allowing
 6.7% variance from the 965 staged rows while catching any catastrophic
 data loss that would cause a widget count regression.
 
-**Task 5 — Monitoring**
+**Task 5 : Monitoring**
 
 Source freshness thresholds on raw_rankings and raw_submissions: warn after
 7 hours, error after 13 hours. At the 06:00 UTC dbt run the most recent
@@ -164,7 +164,7 @@ runs on stg__rankings on non-DuckDB targets as a second layer. Written
 responses for alerting, the stale data runbook, and pre-ingestion quality
 gates are in ANSWERS.md.
 
-**Task 6 — Incident Diagnosis**
+**Task 6 : Incident Diagnosis**
 
 Root cause analysis, SLA restoration steps, and the self-healing
 architectural change are in ANSWERS.md.
@@ -235,7 +235,7 @@ of rankings across 50 countries this becomes expensive. The natural
 incremental key is modified_ts with ranking_id as the unique key for merge.
 
 A Dagster sensor that triggers the dbt run on Fivetran sync completion
-rather than a fixed 06:00 UTC schedule. Fixed schedules are brittle — if
+rather than a fixed 06:00 UTC schedule. Fixed schedules are brittle , if
 Fivetran runs late the dbt job starts on stale data with no awareness of
 it. A completion sensor removes that race condition entirely.
 
@@ -248,5 +248,5 @@ request using dbt slim CI, so only models affected by a code change are
 tested before merge rather than the full project.
 
 A pre-ingestion Great Expectations suite in Dagster between the Fivetran
-sync and the dbt run — the architectural change described in ANSWERS.md
+sync and the dbt run, the architectural change described in ANSWERS.md
 Task 5D that would have prevented the incident entirely.
